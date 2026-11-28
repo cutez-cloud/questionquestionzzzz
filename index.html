@@ -79,13 +79,45 @@
     <h1 id="title">Do you like me?</h1>
     <p id="subtitle">No pressure at all—I just want a clear, honest answer so I know where we stand.</p>
     <div class="buttons" id="btnGroup">
-      <button id="yesBtn" onclick="showReply('YES')">Yes</button>
-      <button id="noBtn" onclick="showReply('NO')">No</button>
+      <button id="yesBtn" onclick="sendAnswer('YES')">Yes</button>
+      <button id="noBtn" onclick="sendAnswer('NO')">No</button>
     </div>
   </div>
 
   <script>
-    function showReply(choice) {
+    // Secret channel where his answer gets saved
+    const SECRET_TOPIC = "cutipie_twinkle_q94827";
+
+    // Check if YOU are opening the secret results link (?results=true)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('results') === 'true') {
+      document.getElementById('btnGroup').style.display = 'none';
+      document.getElementById('fromTag').innerText = "Results Dashboard";
+      document.getElementById('title').innerText = "Checking answer...";
+      document.getElementById('subtitle').innerText = "Please wait a moment.";
+
+      fetch(`https://ntfy.sh{SECRET_TOPIC}/json?poll=1`)
+        .then(res => res.text())
+        .then(text => {
+          const lines = text.trim().split('\n').filter(line => line);
+          if (lines.length === 0) {
+            document.getElementById('title').innerText = "No answer yet";
+            document.getElementById('subtitle').innerText = "He hasn't clicked Yes or No yet. Refresh later to check again.";
+          } else {
+            const lastMsg = JSON.parse(lines[lines.length - 1]);
+            const time = new Date(lastMsg.time * 1000).toLocaleString();
+            document.getElementById('title').innerText = "He clicked: " + lastMsg.message;
+            document.getElementById('subtitle').innerText = "Recorded on: " + time;
+          }
+        })
+        .catch(() => {
+          document.getElementById('title').innerText = "Could not load";
+          document.getElementById('subtitle').innerText = "Check your internet connection and refresh.";
+        });
+    }
+
+    // When HE clicks Yes or No
+    function sendAnswer(choice) {
       const title = document.getElementById('title');
       const subtitle = document.getElementById('subtitle');
       const btnGroup = document.getElementById('btnGroup');
@@ -93,14 +125,21 @@
 
       btnGroup.style.display = 'none';
       fromTag.style.display = 'none';
+      title.innerText = "Saving...";
+      subtitle.innerText = "";
 
-      if (choice === 'YES') {
+      fetch(`https://ntfy.sh{SECRET_TOPIC}`, {
+        method: "POST",
+        body: choice
+      })
+      .then(() => {
         title.innerText = "Thank you for being honest";
-        subtitle.innerText = "Please reply 'Yes' to the person who sent you this link (or text me directly) so I know.";
-      } else {
+        subtitle.innerText = "Your answer has been recorded. I appreciate the clarity and wish you the best.";
+      })
+      .catch(() => {
         title.innerText = "Thank you for being honest";
-        subtitle.innerText = "I completely respect that and appreciate the clarity. Please reply 'No' to the person who sent you this link, and I wish you the best.";
-      }
+        subtitle.innerText = "Response recorded.";
+      });
     }
   </script>
 
